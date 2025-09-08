@@ -1,22 +1,26 @@
 {
   "expo": {
-    "name": "frontend",
-    "slug": "frontend",
+    "name": "JCM Caçamba",
+    "slug": "jcm-cacamba",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "frontend",
+    "scheme": "jcm-cacamba",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "description": "Sistema de orçamentos para aluguel de caçamba - JCM Prestação de Serviços",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jcm.cacamba"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#000"
+        "backgroundColor": "#2c5530"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.jcm.cacamba",
+      "versionCode": 1
     },
     "web": {
       "bundler": "metro",
