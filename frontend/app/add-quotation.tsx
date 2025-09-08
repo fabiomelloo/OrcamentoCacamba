@@ -544,5 +544,3 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
 });
-</content>
-<parameter name="check_services">false
