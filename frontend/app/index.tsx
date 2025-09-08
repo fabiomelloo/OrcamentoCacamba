@@ -252,7 +252,7 @@ export default function HomeScreen() {
       });
 
       // Create WhatsApp message
-      const message = `📋 *Orçamento JCM Caçamba*\n\nOlá ${quotation.client_name}!\n\nSegue em anexo o orçamento para aluguel de caçamba ${quotation.dumpster_type}.\n\n*Valor: R$ ${quotation.value.toFixed(2).replace('.', ',)}*\n\nValidade: 7 dias\nPagamento: Dinheiro ou PIX\n\nQualquer dúvida, entre em contato!\n\n*JCM Prestação de Serviços*`;
+      const message = `Orcamento JCM Cacamba\n\nOla ${quotation.client_name}!\n\nSegue em anexo o orcamento para aluguel de cacamba ${quotation.dumpster_type}.\n\nValor: R$ ${quotation.value.toFixed(2).replace('.', ',')}\n\nValidade: 7 dias\nPagamento: Dinheiro ou PIX\n\nQualquer duvida, entre em contato!\n\nJCM Prestacao de Servicos`;
       
       const phoneNumber = quotation.client_phone.replace(/\D/g, '');
       const whatsappURL = `https://wa.me/55${phoneNumber}?text=${encodeURIComponent(message)}`;
