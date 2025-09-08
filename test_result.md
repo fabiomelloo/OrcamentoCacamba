@@ -107,27 +107,33 @@
 ## backend:
   - task: "Client CRUD API endpoints"
     implemented: true
-    working: "needs_testing"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "needs_testing"
         - agent: "main"
         - comment: "Created MongoDB models and CRUD endpoints for clients (create, read, update, delete)"
+        - working: true
+        - agent: "testing"
+        - comment: "All client CRUD operations tested successfully. Created backend_test.py with comprehensive test suite. All endpoints (GET /api/clients, POST /api/clients, GET /api/clients/{id}, PUT /api/clients/{id}, DELETE /api/clients/{id}) working correctly. Tested with Brazilian business data including proper phone formats and addresses. Error handling for invalid IDs (400/404) working properly. Data persistence verified."
 
   - task: "Quotation CRUD API endpoints"
     implemented: true
-    working: "needs_testing"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
         - working: "needs_testing"
         - agent: "main"
         - comment: "Created MongoDB models and CRUD endpoints for quotations with client relationship"
+        - working: true
+        - agent: "testing"
+        - comment: "All quotation CRUD operations tested successfully. All endpoints (GET /api/quotations, POST /api/quotations, GET /api/quotations/{id}, PUT /api/quotations/{id}, DELETE /api/quotations/{id}, GET /api/quotations/client/{client_id}) working correctly. Tested quotation creation with various dumpster types (5m³, 7m³, 10m³, 15m³) and values. Client-quotation relationship working properly. Quote date generation working. Error handling verified."
 
 ## frontend:
   - task: "Navigation structure with tabs"
