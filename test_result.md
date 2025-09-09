@@ -206,8 +206,10 @@
   run_ui: false
 
 ## test_plan:
-  current_focus: []
-  stuck_tasks: []
+  current_focus:
+    - "Add quotation form screen"
+  stuck_tasks:
+    - "Add quotation form screen"
   test_all: false
   test_priority: "high_first"
 
