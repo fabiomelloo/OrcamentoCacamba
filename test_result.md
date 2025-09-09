@@ -183,9 +183,9 @@
 
   - task: "Add quotation form screen"
     implemented: true
-    working: true
+    working: false
     file: "/app/frontend/app/add-quotation.tsx"
-    stuck_count: 0
+    stuck_count: 1
     priority: "high"
     needs_retesting: false
     status_history:
@@ -195,6 +195,9 @@
         - working: true
         - agent: "testing"
         - comment: "Quotation form working excellently. Toggle between 'Cliente Existente' and 'Novo Cliente' working perfectly. Existing client selection populates form data correctly. Dumpster type selection working (5m³, 7m³, 10m³ options available). Currency formatting working correctly (20000 formats to 200,00). Form layout is professional and mobile-optimized. All required fields properly marked. Integration with client management working seamlessly."
+        - working: false
+        - agent: "testing"
+        - comment: "CRITICAL BUG CONFIRMED: Quotation creation is completely broken. All form interactions work perfectly (navigation, toggle, form filling, dumpster selection '7m³', value formatting '25000' -> '250,00'), but the 'Criar Orçamento' button click does NOT trigger any API calls to the backend. No network requests are made, no success/error alerts appear, and no quotations are created. The button has selector issues (multiple elements with same text causing strict mode violations in testing). Backend URL is correctly configured as 'https://cacamba-quote.preview.emergentagent.com'. This is a critical frontend JavaScript execution issue preventing form submission from reaching the createQuotation function or the function is failing silently."
 
 ## metadata:
   created_by: "main_agent"
