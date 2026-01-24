@@ -13,17 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
-
-interface Client {
-  id: string;
-  name: string;
-  phone: string;
-  address: string;
-  created_at: string;
-}
+import { StorageService, Client } from '../services/StorageService';
 
 export default function ClientsScreen() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -31,7 +21,7 @@ export default function ClientsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
-  
+
   // Form fields
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -44,31 +34,11 @@ export default function ClientsScreen() {
   const loadClients = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_URL}/api/clients`);
-      if (response.ok) {
-        const data = await response.json();
-        setClients(data);
-        
-        // Save to local storage
-        await AsyncStorage.setItem('@clients', JSON.stringify(data));
-      } else {
-        // Load from local storage if API fails
-        const stored = await AsyncStorage.getItem('@clients');
-        if (stored) {
-          setClients(JSON.parse(stored));
-        }
-      }
+      const data = await StorageService.getClients();
+      setClients(data);
     } catch (error) {
       console.error('Error loading clients:', error);
-      // Load from local storage on error
-      try {
-        const stored = await AsyncStorage.getItem('@clients');
-        if (stored) {
-          setClients(JSON.parse(stored));
-        }
-      } catch (storageError) {
-        console.error('Error loading from storage:', storageError);
-      }
+      Alert.alert('Erro', 'Não foi possível carregar os clientes.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -107,7 +77,7 @@ export default function ClientsScreen() {
   const formatPhone = (text: string) => {
     // Remove all non-digits
     const cleaned = text.replace(/\D/g, '');
-    
+
     // Apply formatting
     if (cleaned.length <= 2) {
       return `(${cleaned}`;
@@ -143,46 +113,28 @@ export default function ClientsScreen() {
     if (!validateForm()) return;
 
     try {
-      const clientData = {
-        name: name.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-      };
-
-      let response;
       if (editingClient) {
         // Update existing client
-        response = await fetch(
-          `${EXPO_PUBLIC_BACKEND_URL}/api/clients/${editingClient.id}`,
-          {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(clientData),
-          }
-        );
+        await StorageService.updateClient(editingClient.id, {
+          name: name.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+        });
+
+        Alert.alert('Sucesso', 'Cliente atualizado com sucesso!');
       } else {
         // Create new client
-        response = await fetch(`${EXPO_PUBLIC_BACKEND_URL}/api/clients`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(clientData),
+        await StorageService.saveClient({
+          name: name.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
         });
+
+        Alert.alert('Sucesso', 'Cliente cadastrado com sucesso!');
       }
 
-      if (response.ok) {
-        Alert.alert(
-          'Sucesso',
-          editingClient ? 'Cliente atualizado com sucesso!' : 'Cliente cadastrado com sucesso!'
-        );
-        closeModal();
-        loadClients();
-      } else {
-        Alert.alert('Erro', 'Erro ao salvar cliente');
-      }
+      closeModal();
+      loadClients();
     } catch (error) {
       console.error('Error saving client:', error);
       Alert.alert('Erro', 'Erro ao salvar cliente');
@@ -200,19 +152,9 @@ export default function ClientsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              const response = await fetch(
-                `${EXPO_PUBLIC_BACKEND_URL}/api/clients/${client.id}`,
-                {
-                  method: 'DELETE',
-                }
-              );
-
-              if (response.ok) {
-                Alert.alert('Sucesso', 'Cliente excluído com sucesso!');
-                loadClients();
-              } else {
-                Alert.alert('Erro', 'Erro ao excluir cliente');
-              }
+              await StorageService.deleteClient(client.id);
+              Alert.alert('Sucesso', 'Cliente excluído com sucesso!');
+              loadClients();
             } catch (error) {
               console.error('Error deleting client:', error);
               Alert.alert('Erro', 'Erro ao excluir cliente');
@@ -238,7 +180,7 @@ export default function ClientsScreen() {
           <Ionicons name="trash-outline" size={20} color="#dc3545" />
         </TouchableOpacity>
       </View>
-      
+
       <View style={styles.cardBody}>
         <Text style={styles.phone}>📱 {item.phone}</Text>
         <Text style={styles.address}>📍 {item.address}</Text>

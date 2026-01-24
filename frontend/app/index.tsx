@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,58 +14,31 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Linking from 'expo-linking';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
-
-interface Quotation {
-  id: string;
-  client_name: string;
-  client_phone: string;
-  client_address: string;
-  dumpster_type: string;
-  value: number;
-  quote_date: string;
-  created_at: string;
-}
+import { StorageService, Quotation } from '../services/StorageService';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 export default function HomeScreen() {
+  const router = useRouter();
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadQuotations();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadQuotations();
+    }, [])
+  );
 
   const loadQuotations = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_URL}/api/quotations`);
-      if (response.ok) {
-        const data = await response.json();
-        setQuotations(data);
-        
-        // Save to local storage as backup
-        await AsyncStorage.setItem('@quotations', JSON.stringify(data));
-      } else {
-        // Try to load from local storage if API fails
-        const stored = await AsyncStorage.getItem('@quotations');
-        if (stored) {
-          setQuotations(JSON.parse(stored));
-        }
-      }
+      const data = await StorageService.getQuotations();
+      // Sort by newer first
+      data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      setQuotations(data);
     } catch (error) {
       console.error('Error loading quotations:', error);
-      // Load from local storage on error
-      try {
-        const stored = await AsyncStorage.getItem('@quotations');
-        if (stored) {
-          setQuotations(JSON.parse(stored));
-        }
-      } catch (storageError) {
-        console.error('Error loading from storage:', storageError);
-      }
+      Alert.alert('Erro', 'Não foi possível carregar os orçamentos.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -75,6 +48,29 @@ export default function HomeScreen() {
   const onRefresh = () => {
     setRefreshing(true);
     loadQuotations();
+  };
+
+  const closeDemand = (quotation: Quotation) => {
+    Alert.alert(
+      'Fechar Demanda',
+      `Deseja marcar o serviço de ${quotation.client_name} como concluído?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Concluir',
+          onPress: async () => {
+            try {
+              await StorageService.updateQuotation(quotation.id, { status: 'CLOSED' });
+              loadQuotations();
+              Alert.alert('Sucesso', 'Demanda fechada com sucesso!');
+            } catch (error) {
+              console.error('Error closing demand:', error);
+              Alert.alert('Erro', 'Erro ao fechar demanda');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const generatePDFContent = (quotation: Quotation) => {
@@ -172,13 +168,17 @@ export default function HomeScreen() {
             <tr>
               <th>Serviço</th>
               <th>Tipo de Caçamba</th>
-              <th>Valor</th>
+              <th>Valor Original</th>
+              <th>Desconto</th>
+              <th>Total</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td>Aluguel de Caçamba</td>
               <td>${quotation.dumpster_type}</td>
+              <td>R$ ${(quotation.value + (quotation.discount || 0)).toFixed(2).replace('.', ',')}</td>
+              <td>R$ ${(quotation.discount || 0).toFixed(2).replace('.', ',')}</td>
               <td>R$ ${quotation.value.toFixed(2).replace('.', ',')}</td>
             </tr>
           </tbody>
@@ -222,7 +222,7 @@ export default function HomeScreen() {
                 html: htmlContent,
                 base64: false,
               });
-              
+
               if (await Sharing.isAvailableAsync()) {
                 await Sharing.shareAsync(uri, {
                   mimeType: 'application/pdf',
@@ -252,15 +252,23 @@ export default function HomeScreen() {
       });
 
       // Create WhatsApp message
-      const message = `Orcamento JCM Cacamba\n\nOla ${quotation.client_name}!\n\nSegue em anexo o orcamento para aluguel de cacamba ${quotation.dumpster_type}.\n\nValor: R$ ${quotation.value.toFixed(2).replace('.', ',')}\n\nValidade: 7 dias\nPagamento: Dinheiro ou PIX\n\nQualquer duvida, entre em contato!\n\nJCM Prestacao de Servicos`;
-      
+      const total = quotation.value;
+      const original = quotation.value + (quotation.discount || 0);
+
+      let valorText = `Valor: R$ ${total.toFixed(2).replace('.', ',')}`;
+      if (quotation.discount && quotation.discount > 0) {
+        valorText = `Valor Original: R$ ${original.toFixed(2).replace('.', ',')}\nDesconto: R$ ${quotation.discount.toFixed(2).replace('.', ',')}\nTotal: R$ ${total.toFixed(2).replace('.', ',')}`;
+      }
+
+      const message = `Orcamento JCM Cacamba\n\nOla ${quotation.client_name}!\n\nSegue em anexo o orcamento para aluguel de cacamba ${quotation.dumpster_type}.\n\n${valorText}\n\nValidade: 7 dias\nPagamento: Dinheiro ou PIX\n\nQualquer duvida, entre em contato!\n\nJCM Prestacao de Servicos`;
+
       const phoneNumber = quotation.client_phone.replace(/\D/g, '');
       const whatsappURL = `https://wa.me/55${phoneNumber}?text=${encodeURIComponent(message)}`;
-      
+
       const canOpen = await Linking.canOpenURL(whatsappURL);
       if (canOpen) {
         await Linking.openURL(whatsappURL);
-        
+
         // Also share the PDF
         if (await Sharing.isAvailableAsync()) {
           setTimeout(async () => {
@@ -281,23 +289,45 @@ export default function HomeScreen() {
 
   const renderQuotationItem = ({ item }: { item: Quotation }) => (
     <TouchableOpacity
-      style={styles.quotationCard}
-      onPress={() => generatePDFAndShare(item)}
+      style={[styles.quotationCard, item.status === 'CLOSED' && styles.quotationCardClosed]}
+      onPress={() => router.push(`/quotation/${item.id}` as any)}
       activeOpacity={0.7}
     >
       <View style={styles.cardHeader}>
-        <Text style={styles.clientName}>{item.client_name}</Text>
-        <Text style={styles.value}>R$ {item.value.toFixed(2).replace('.', ',')}</Text>
+        <View style={styles.nameContainer}>
+          <Text style={styles.clientName}>{item.client_name}</Text>
+          {item.status === 'CLOSED' && (
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusText}>FECHADO</Text>
+            </View>
+          )}
+        </View>
+        <Text style={[styles.value, item.status === 'CLOSED' && styles.valueClosed]}>
+          R$ {item.value.toFixed(2).replace('.', ',')}
+        </Text>
       </View>
-      
+
       <View style={styles.cardBody}>
         <Text style={styles.dumpsterType}>📦 {item.dumpster_type}</Text>
         <Text style={styles.date}>📅 {item.quote_date}</Text>
+        {item.discount !== undefined && item.discount > 0 && (
+          <Text style={styles.discount}>💰 Desconto: R$ {item.discount.toFixed(2).replace('.', ',')}</Text>
+        )}
       </View>
-      
+
       <View style={styles.cardFooter}>
         <Text style={styles.phone}>📱 {item.client_phone}</Text>
-        <Ionicons name="send" size={20} color="#2c5530" />
+        <View style={styles.actions}>
+          {item.status !== 'CLOSED' && (
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => closeDemand(item)}
+            >
+              <Text style={styles.closeButtonText}>Fechar</Text>
+            </TouchableOpacity>
+          )}
+          <Ionicons name="send" size={20} color={item.status === 'CLOSED' ? '#999' : '#2c5530'} />
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -324,21 +354,33 @@ export default function HomeScreen() {
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={quotations}
-          renderItem={renderQuotationItem}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContainer}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={['#2c5530']}
-              tintColor="#2c5530"
-            />
-          }
-          showsVerticalScrollIndicator={false}
-        />
+        <>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.mapButton}
+              onPress={() => router.push('/map')}
+            >
+              <Ionicons name="map" size={20} color="#fff" />
+              <Text style={styles.mapButtonText}>Ver Mapa Geral</Text>
+            </TouchableOpacity>
+          </View>
+
+          <FlatList
+            data={quotations}
+            renderItem={renderQuotationItem}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContainer}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={['#2c5530']}
+                tintColor="#2c5530"
+              />
+            }
+            showsVerticalScrollIndicator={false}
+          />
+        </>
       )}
     </SafeAreaView>
   );
@@ -395,22 +437,46 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: '#2c5530',
   },
+  quotationCardClosed: {
+    borderLeftColor: '#999',
+    opacity: 0.8,
+  },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
   },
+  nameContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   clientName: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333',
-    flex: 1,
+    marginRight: 8,
+    flexShrink: 1,
+  },
+  statusBadge: {
+    backgroundColor: '#eee',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontSize: 10,
+    color: '#666',
+    fontWeight: 'bold',
   },
   value: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#2c5530',
+  },
+  valueClosed: {
+    color: '#666',
   },
   cardBody: {
     marginBottom: 8,
@@ -424,6 +490,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#777',
   },
+  discount: {
+    fontSize: 14,
+    color: '#e67e22',
+    marginTop: 2,
+  },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -436,5 +507,41 @@ const styles = StyleSheet.create({
   phone: {
     fontSize: 14,
     color: '#666',
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  closeButton: {
+    backgroundColor: '#f8f9fa',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  closeButtonText: {
+    fontSize: 12,
+    color: '#dc3545',
+    fontWeight: '600',
+  },
+  headerActions: {
+    padding: 16,
+    paddingBottom: 0,
+    alignItems: 'flex-end',
+  },
+  mapButton: {
+    flexDirection: 'row',
+    backgroundColor: '#2c5530',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    alignItems: 'center',
+    gap: 8,
+  },
+  mapButtonText: {
+    color: '#fff',
+    fontWeight: '600',
   },
 });

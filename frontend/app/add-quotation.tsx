@@ -14,16 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
-
-interface Client {
-  id: string;
-  name: string;
-  phone: string;
-  address: string;
-}
+import { StorageService, Client } from '../services/StorageService';
+import { useRouter } from 'expo-router';
 
 const DUMPSTER_TYPES = [
   { label: 'Selecione o tipo de caçamba', value: '' },
@@ -33,9 +25,10 @@ const DUMPSTER_TYPES = [
 ];
 
 export default function AddQuotationScreen() {
+  const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(false);
-  
+
   // Form fields
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [clientName, setClientName] = useState('');
@@ -43,6 +36,7 @@ export default function AddQuotationScreen() {
   const [clientAddress, setClientAddress] = useState('');
   const [dumpsterType, setDumpsterType] = useState('');
   const [value, setValue] = useState('');
+  const [discount, setDiscount] = useState('');
   const [isNewClient, setIsNewClient] = useState(false);
 
   useEffect(() => {
@@ -51,27 +45,11 @@ export default function AddQuotationScreen() {
 
   const loadClients = async () => {
     try {
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_URL}/api/clients`);
-      if (response.ok) {
-        const data = await response.json();
-        setClients(data);
-      } else {
-        // Load from local storage if API fails
-        const stored = await AsyncStorage.getItem('@clients');
-        if (stored) {
-          setClients(JSON.parse(stored));
-        }
-      }
+      const data = await StorageService.getClients();
+      setClients(data);
     } catch (error) {
       console.error('Error loading clients:', error);
-      try {
-        const stored = await AsyncStorage.getItem('@clients');
-        if (stored) {
-          setClients(JSON.parse(stored));
-        }
-      } catch (storageError) {
-        console.error('Error loading from storage:', storageError);
-      }
+      Alert.alert('Erro', 'Não foi possível carregar os clientes.');
     }
   };
 
@@ -81,13 +59,15 @@ export default function AddQuotationScreen() {
     setClientPhone('');
     setClientAddress('');
     setDumpsterType('');
+    setDumpsterType('');
     setValue('');
+    setDiscount('');
     setIsNewClient(false);
   };
 
   const formatPhone = (text: string) => {
     const cleaned = text.replace(/\D/g, '');
-    
+
     if (cleaned.length <= 2) {
       return `(${cleaned}`;
     } else if (cleaned.length <= 7) {
@@ -105,9 +85,9 @@ export default function AddQuotationScreen() {
   const formatCurrency = (text: string) => {
     const cleaned = text.replace(/\D/g, '');
     const number = parseInt(cleaned) / 100;
-    
+
     if (isNaN(number)) return '';
-    
+
     return number.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -117,6 +97,11 @@ export default function AddQuotationScreen() {
   const handleValueChange = (text: string) => {
     const formatted = formatCurrency(text);
     setValue(formatted);
+  };
+
+  const handleDiscountChange = (text: string) => {
+    const formatted = formatCurrency(text);
+    setDiscount(formatted);
   };
 
   const selectClient = (client: Client) => {
@@ -167,71 +152,59 @@ export default function AddQuotationScreen() {
     setLoading(true);
     try {
       let clientId = selectedClient?.id;
+      let clientNameFinal = selectedClient?.name || clientName.trim();
+      let clientPhoneFinal = selectedClient?.phone || clientPhone.trim();
+      let clientAddressFinal = selectedClient?.address || clientAddress.trim();
 
       // If it's a new client, create the client first
       if (isNewClient || !selectedClient) {
-        const clientData = {
-          name: clientName.trim(),
-          phone: clientPhone.trim(),
-          address: clientAddress.trim(),
-        };
-
-        const clientResponse = await fetch(`${EXPO_PUBLIC_BACKEND_URL}/api/clients`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(clientData),
+        const newClient = await StorageService.saveClient({
+          name: clientNameFinal,
+          phone: clientPhoneFinal,
+          address: clientAddressFinal,
         });
-
-        if (clientResponse.ok) {
-          const newClient = await clientResponse.json();
-          clientId = newClient.id;
-        } else {
-          Alert.alert('Erro', 'Erro ao criar cliente');
-          return;
-        }
+        clientId = newClient.id;
       }
 
-      // Convert value to number
-      const numericValue = parseFloat(value.replace(/\./g, '').replace(',', '.'));
+      // Convert value and discount to numbers
+      const numericValue = parseFloat(value.replace(/\./g, '').replace(',', '.')) || 0;
+      const numericDiscount = parseFloat(discount.replace(/\./g, '').replace(',', '.')) || 0;
+      const finalValue = Math.max(0, numericValue - numericDiscount);
+
+      if (!clientId) throw new Error("Client ID required");
 
       // Create quotation
-      const quotationData = {
+      const newQuotation = await StorageService.saveQuotation({
         client_id: clientId,
-        client_name: clientName.trim(),
-        client_phone: clientPhone.trim(),
-        client_address: clientAddress.trim(),
+        client_name: clientNameFinal,
+        client_phone: clientPhoneFinal,
+        client_address: clientAddressFinal,
         dumpster_type: dumpsterType,
-        value: numericValue,
-      };
-
-      const quotationResponse = await fetch(`${EXPO_PUBLIC_BACKEND_URL}/api/quotations`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(quotationData),
+        value: finalValue,
+        discount: numericDiscount,
+        status: 'OPEN',
       });
 
-      if (quotationResponse.ok) {
-        Alert.alert(
-          'Sucesso',
-          'Orçamento criado com sucesso!',
-          [
-            {
-              text: 'OK',
-              onPress: () => {
-                resetForm();
-                // Refresh clients list
-                loadClients();
-              },
+      Alert.alert(
+        'Sucesso',
+        'Orçamento criado com sucesso!',
+        [
+          {
+            text: 'Ver Detalhes (Foto/Local)',
+            onPress: () => {
+              resetForm();
+              router.push(`/quotation/${newQuotation.id}` as any);
             },
-          ]
-        );
-      } else {
-        Alert.alert('Erro', 'Erro ao criar orçamento');
-      }
+          },
+          {
+            text: 'OK',
+            onPress: () => {
+              resetForm();
+              loadClients();
+            },
+          }
+        ]
+      );
     } catch (error) {
       console.error('Error creating quotation:', error);
       Alert.alert('Erro', 'Erro ao criar orçamento');
@@ -254,7 +227,7 @@ export default function AddQuotationScreen() {
             {/* Client Selection */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Cliente</Text>
-              
+
               <View style={styles.clientToggle}>
                 <TouchableOpacity
                   style={[
@@ -272,7 +245,7 @@ export default function AddQuotationScreen() {
                     Cliente Existente
                   </Text>
                 </TouchableOpacity>
-                
+
                 <TouchableOpacity
                   style={[
                     styles.toggleButton,
@@ -322,7 +295,7 @@ export default function AddQuotationScreen() {
             {/* Client Details */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Dados do Cliente</Text>
-              
+
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Nome *</Text>
                 <TextInput
@@ -366,7 +339,7 @@ export default function AddQuotationScreen() {
             {/* Quotation Details */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Detalhes do Orçamento</Text>
-              
+
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Tipo de Caçamba *</Text>
                 <View style={styles.pickerContainer}>
@@ -392,6 +365,17 @@ export default function AddQuotationScreen() {
                   style={styles.input}
                   value={value}
                   onChangeText={handleValueChange}
+                  placeholder="0,00"
+                  keyboardType="numeric"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Desconto (R$)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={discount}
+                  onChangeText={handleDiscountChange}
                   placeholder="0,00"
                   keyboardType="numeric"
                 />

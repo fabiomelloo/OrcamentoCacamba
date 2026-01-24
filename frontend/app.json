@@ -24,7 +24,17 @@
         "backgroundColor": "#2c5530"
       },
       "package": "com.jcm.cacamba",
-      "versionCode": 1
+      "versionCode": 1,
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyDummy_Key_For_Development"
+        }
+      }
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -34,6 +44,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ecadbe11-87d9-4305-b0a3-d60776c5a301"
+      }
     }
   }
 }

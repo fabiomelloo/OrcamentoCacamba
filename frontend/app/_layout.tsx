@@ -1,35 +1,14 @@
 import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, View } from 'react-native';
-
-import HomeScreen from './index';
-import ClientsScreen from './clients';
-import AddQuotationScreen from './add-quotation';
-
-const Tab = createBottomTabNavigator();
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
+    <>
       <StatusBar style="light" backgroundColor="#2c5530" />
-      <Tab.Navigator
-        screenOptions={({ route }) => ({
-          tabBarIcon: ({ focused, color, size }) => {
-            let iconName;
-
-            if (route.name === 'index') {
-              iconName = focused ? 'home' : 'home-outline';
-            } else if (route.name === 'clients') {
-              iconName = focused ? 'people' : 'people-outline';
-            } else if (route.name === 'add-quotation') {
-              iconName = focused ? 'add-circle' : 'add-circle-outline';
-            }
-
-            return <Ionicons name={iconName} size={size} color={color} />;
-          },
+      <Tabs
+        screenOptions={{
           tabBarActiveTintColor: '#2c5530',
           tabBarInactiveTintColor: '#666',
           headerStyle: {
@@ -44,33 +23,64 @@ export default function RootLayout() {
             borderTopColor: '#ddd',
             borderTopWidth: 1,
           },
-        })}
+        }}
       >
-        <Tab.Screen 
-          name="index" 
-          component={HomeScreen} 
-          options={{ 
+        <Tabs.Screen
+          name="index"
+          options={{
             title: 'Orçamentos',
-            headerTitle: 'JCM Caçamba - Orçamentos'
-          }} 
+            headerTitle: 'JCM Caçamba - Orçamentos',
+            tabBarIcon: ({ focused, color, size }) => (
+              <Ionicons
+                name={focused ? 'home' : 'home-outline'}
+                size={size}
+                color={color}
+              />
+            ),
+          }}
         />
-        <Tab.Screen 
-          name="clients" 
-          component={ClientsScreen} 
-          options={{ 
+        <Tabs.Screen
+          name="clients"
+          options={{
             title: 'Clientes',
-            headerTitle: 'Gerenciar Clientes'
-          }} 
+            headerTitle: 'Gerenciar Clientes',
+            tabBarIcon: ({ focused, color, size }) => (
+              <Ionicons
+                name={focused ? 'people' : 'people-outline'}
+                size={size}
+                color={color}
+              />
+            ),
+          }}
         />
-        <Tab.Screen 
-          name="add-quotation" 
-          component={AddQuotationScreen} 
-          options={{ 
+        <Tabs.Screen
+          name="add-quotation"
+          options={{
             title: 'Novo Orçamento',
-            headerTitle: 'Criar Orçamento'
-          }} 
+            headerTitle: 'Criar Orçamento',
+            tabBarIcon: ({ focused, color, size }) => (
+              <Ionicons
+                name={focused ? 'add-circle' : 'add-circle-outline'}
+                size={size}
+                color={color}
+              />
+            ),
+          }}
         />
-      </Tab.Navigator>
-    </SafeAreaProvider>
+        <Tabs.Screen
+          name="map"
+          options={{
+            href: null,
+            headerTitle: 'Mapa de Orçamentos',
+          }}
+        />
+        <Tabs.Screen
+          name="quotation"
+          options={{
+            href: null,
+          }}
+        />
+      </Tabs>
+    </>
   );
 }
