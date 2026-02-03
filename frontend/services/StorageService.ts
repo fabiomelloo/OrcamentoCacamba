@@ -5,6 +5,7 @@ export interface Client {
   name: string;
   phone: string;
   address: string;
+  cpf_cnpj?: string;
   created_at: string;
 }
 
@@ -14,6 +15,7 @@ export interface Quotation {
   client_name: string;
   client_phone: string;
   client_address: string;
+  client_cpf_cnpj?: string;
   dumpster_type: string;
   value: number;
   // New fields
@@ -22,6 +24,7 @@ export interface Quotation {
   photo_uri?: string;
   latitude?: number;
   longitude?: number;
+  installed_at?: string;
   // Metadata
   quote_date: string;
   created_at: string;

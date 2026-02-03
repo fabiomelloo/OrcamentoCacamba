@@ -20,8 +20,10 @@ import { useFocusEffect, useRouter } from 'expo-router';
 export default function HomeScreen() {
   const router = useRouter();
   const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [filteredQuotations, setFilteredQuotations] = useState<Quotation[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState<'ALL' | 'OPEN' | 'CLOSED'>('ALL');
 
   useFocusEffect(
     useCallback(() => {
@@ -36,6 +38,7 @@ export default function HomeScreen() {
       // Sort by newer first
       data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setQuotations(data);
+      applyFilter(data, filter);
     } catch (error) {
       console.error('Error loading quotations:', error);
       Alert.alert('Erro', 'Não foi possível carregar os orçamentos.');
@@ -43,6 +46,32 @@ export default function HomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
+  };
+
+  const applyFilter = (data: Quotation[], status: 'ALL' | 'OPEN' | 'CLOSED') => {
+    if (status === 'ALL') {
+      setFilteredQuotations(data);
+    } else {
+      setFilteredQuotations(data.filter(q => q.status === status));
+    }
+  };
+
+  const handleFilterChange = (newStatus: 'ALL' | 'OPEN' | 'CLOSED') => {
+    setFilter(newStatus);
+    applyFilter(quotations, newStatus);
+  };
+
+  const getDaysCounter = (quotation: Quotation) => {
+    // Use installed_at if available, otherwise fall back to created_at
+    const dateToUse = quotation.installed_at || quotation.created_at;
+    const installed = new Date(dateToUse);
+    const today = new Date();
+    const diffTime = Math.abs(today.getTime() - installed.getTime());
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays === 0) return 'Instalado hoje';
+    if (diffDays === 1) return '1 dia no local';
+    return `${diffDays} dias no local`;
   };
 
   const onRefresh = () => {
@@ -62,7 +91,18 @@ export default function HomeScreen() {
             try {
               await StorageService.updateQuotation(quotation.id, { status: 'CLOSED' });
               loadQuotations();
-              Alert.alert('Sucesso', 'Demanda fechada com sucesso!');
+              // Ask about sending receipt
+              Alert.alert(
+                'Enviar Recibo',
+                'Deseja enviar o recibo para o cliente?',
+                [
+                  { text: 'Não', style: 'cancel' },
+                  {
+                    text: 'Sim, enviar',
+                    onPress: () => sendReceipt(quotation),
+                  },
+                ]
+              );
             } catch (error) {
               console.error('Error closing demand:', error);
               Alert.alert('Erro', 'Erro ao fechar demanda');
@@ -159,6 +199,7 @@ export default function HomeScreen() {
           <h3>Dados do Cliente</h3>
           <p><strong>Nome:</strong> ${quotation.client_name}</p>
           <p><strong>Telefone:</strong> ${quotation.client_phone}</p>
+          ${quotation.client_cpf_cnpj ? `<p><strong>CPF/CNPJ:</strong> ${quotation.client_cpf_cnpj}</p>` : ''}
           <p><strong>Endereço:</strong> ${quotation.client_address}</p>
           <p><strong>Data do Orçamento:</strong> ${quotation.quote_date}</p>
         </div>
@@ -287,6 +328,162 @@ export default function HomeScreen() {
     }
   };
 
+  const generateReceiptContent = (quotation: Quotation) => {
+    const currentDate = new Date().toLocaleDateString('pt-BR');
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+            color: #333;
+          }
+          .header {
+            text-align: center;
+            background: #2c5530;
+            color: white;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 8px;
+          }
+          .company-info {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 5px;
+          }
+          .client-info {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 2px solid #2c5530;
+            border-radius: 5px;
+          }
+          .service-details {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 5px;
+          }
+          .total {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin: 30px 0;
+            color: #2c5530;
+            padding: 20px;
+            background: #e8f5e9;
+            border-radius: 8px;
+          }
+          .footer {
+            margin-top: 40px;
+            text-align: center;
+            font-size: 12px;
+            color: #666;
+          }
+          .signature {
+            margin-top: 60px;
+            text-align: center;
+          }
+          .signature-line {
+            border-top: 1px solid #333;
+            width: 300px;
+            margin: 0 auto;
+            padding-top: 8px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>🧾 RECIBO DE PAGAMENTO</h1>
+        </div>
+
+        <div class="company-info">
+          <h2>JCM Prestação de Serviços</h2>
+          <p>Rua Don Aquino número 334<br>
+             Bairro Alto Boa Vista<br>
+             Barra do Garças</p>
+        </div>
+
+        <div class="client-info">
+          <h3>Dados do Cliente</h3>
+          <p><strong>Nome:</strong> ${quotation.client_name}</p>
+          <p><strong>Telefone:</strong> ${quotation.client_phone}</p>
+          ${quotation.client_cpf_cnpj ? `<p><strong>CPF/CNPJ:</strong> ${quotation.client_cpf_cnpj}</p>` : ''}
+          <p><strong>Endereço:</strong> ${quotation.client_address}</p>
+        </div>
+
+        <div class="service-details">
+          <h3>Serviço Prestado</h3>
+          <p><strong>Descrição:</strong> Aluguel de Caçamba ${quotation.dumpster_type}</p>
+          <p><strong>Data do Orçamento:</strong> ${quotation.quote_date}</p>
+          <p><strong>Data do Recibo:</strong> ${currentDate}</p>
+        </div>
+
+        <div class="total">
+          VALOR RECEBIDO: R$ ${quotation.value.toFixed(2).replace('.', ',')}
+        </div>
+
+        <div class="signature">
+          <div class="signature-line">
+            JCM Prestação de Serviços
+          </div>
+        </div>
+
+        <div class="footer">
+          <p>Este recibo comprova o pagamento do serviço de aluguel de caçamba.</p>
+          <p>Documento gerado em ${currentDate}</p>
+        </div>
+      </body>
+      </html>
+    `;
+  };
+
+  const sendReceipt = async (quotation: Quotation) => {
+    try {
+      const htmlContent = generateReceiptContent(quotation);
+      const { uri } = await Print.printToFileAsync({
+        html: htmlContent,
+        base64: false,
+      });
+
+      const message = `Recibo JCM Cacamba\n\nOla ${quotation.client_name}!\n\nSegue em anexo o recibo referente ao servico de aluguel de cacamba ${quotation.dumpster_type}.\n\nValor: R$ ${quotation.value.toFixed(2).replace('.', ',')}\n\nAgradecemos pela preferencia!\n\nJCM Prestacao de Servicos`;
+
+      const phoneNumber = quotation.client_phone.replace(/\D/g, '');
+      const whatsappURL = `https://wa.me/55${phoneNumber}?text=${encodeURIComponent(message)}`;
+
+      const canOpen = await Linking.canOpenURL(whatsappURL);
+      if (canOpen) {
+        await Linking.openURL(whatsappURL);
+
+        // Also share the PDF receipt
+        if (await Sharing.isAvailableAsync()) {
+          setTimeout(async () => {
+            await Sharing.shareAsync(uri, {
+              mimeType: 'application/pdf',
+              dialogTitle: `Recibo - ${quotation.client_name}`,
+            });
+          }, 2000);
+        }
+      } else {
+        // If WhatsApp is not available, just share the PDF
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(uri, {
+            mimeType: 'application/pdf',
+            dialogTitle: `Recibo - ${quotation.client_name}`,
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Error sending receipt:', error);
+      Alert.alert('Erro', 'Erro ao enviar recibo. Tente novamente.');
+    }
+  };
+
   const renderQuotationItem = ({ item }: { item: Quotation }) => (
     <TouchableOpacity
       style={[styles.quotationCard, item.status === 'CLOSED' && styles.quotationCardClosed]}
@@ -310,6 +507,9 @@ export default function HomeScreen() {
       <View style={styles.cardBody}>
         <Text style={styles.dumpsterType}>📦 {item.dumpster_type}</Text>
         <Text style={styles.date}>📅 {item.quote_date}</Text>
+        {item.status === 'OPEN' && (
+          <Text style={styles.counter}>⏱️ {getDaysCounter(item)}</Text>
+        )}
         {item.discount !== undefined && item.discount > 0 && (
           <Text style={styles.discount}>💰 Desconto: R$ {item.discount.toFixed(2).replace('.', ',')}</Text>
         )}
@@ -326,7 +526,9 @@ export default function HomeScreen() {
               <Text style={styles.closeButtonText}>Fechar</Text>
             </TouchableOpacity>
           )}
-          <Ionicons name="send" size={20} color={item.status === 'CLOSED' ? '#999' : '#2c5530'} />
+          <TouchableOpacity onPress={() => generatePDFAndShare(item)}>
+            <Ionicons name="send" size={20} color={item.status === 'CLOSED' ? '#999' : '#2c5530'} />
+          </TouchableOpacity>
         </View>
       </View>
     </TouchableOpacity>
@@ -355,18 +557,39 @@ export default function HomeScreen() {
         </View>
       ) : (
         <>
-          <View style={styles.headerActions}>
+          <View style={styles.headerContainer}>
+            <View style={styles.filterBar}>
+              <TouchableOpacity
+                style={[styles.filterButton, filter === 'ALL' && styles.filterButtonActive]}
+                onPress={() => handleFilterChange('ALL')}
+              >
+                <Text style={[styles.filterText, filter === 'ALL' && styles.filterTextActive]}>Todos</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.filterButton, filter === 'OPEN' && styles.filterButtonActive]}
+                onPress={() => handleFilterChange('OPEN')}
+              >
+                <Text style={[styles.filterText, filter === 'OPEN' && styles.filterTextActive]}>Abertos</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.filterButton, filter === 'CLOSED' && styles.filterButtonActive]}
+                onPress={() => handleFilterChange('CLOSED')}
+              >
+                <Text style={[styles.filterText, filter === 'CLOSED' && styles.filterTextActive]}>Fechados</Text>
+              </TouchableOpacity>
+            </View>
+
             <TouchableOpacity
               style={styles.mapButton}
               onPress={() => router.push('/map')}
             >
               <Ionicons name="map" size={20} color="#fff" />
-              <Text style={styles.mapButtonText}>Ver Mapa Geral</Text>
+              <Text style={styles.mapButtonText}>Mapa</Text>
             </TouchableOpacity>
           </View>
 
           <FlatList
-            data={quotations}
+            data={filteredQuotations}
             renderItem={renderQuotationItem}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContainer}
@@ -526,11 +749,6 @@ const styles = StyleSheet.create({
     color: '#dc3545',
     fontWeight: '600',
   },
-  headerActions: {
-    padding: 16,
-    paddingBottom: 0,
-    alignItems: 'flex-end',
-  },
   mapButton: {
     flexDirection: 'row',
     backgroundColor: '#2c5530',
@@ -543,5 +761,51 @@ const styles = StyleSheet.create({
   mapButtonText: {
     color: '#fff',
     fontWeight: '600',
+  },
+  headerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
+    gap: 12,
+  },
+  filterBar: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: '#eee',
+    borderRadius: 8,
+    padding: 2,
+  },
+  filterButton: {
+    flex: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  filterButtonActive: {
+    backgroundColor: '#fff',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 1,
+  },
+  filterText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+  },
+  filterTextActive: {
+    color: '#2c5530',
+    fontWeight: 'bold',
+  },
+  counter: {
+    fontSize: 14,
+    color: '#2c5530',
+    fontWeight: '600',
+    marginTop: 4,
   },
 });

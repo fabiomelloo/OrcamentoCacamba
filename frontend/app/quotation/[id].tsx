@@ -14,7 +14,7 @@ import { StorageService, Quotation } from '../../services/StorageService';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import MapView, { Marker } from 'react-native-maps';
+import OSMMap from '../../components/OSMMap';
 
 export default function QuotationDetailsScreen() {
     const { id } = useLocalSearchParams();
@@ -81,10 +81,18 @@ export default function QuotationDetailsScreen() {
             const location = await Location.getCurrentPositionAsync({});
 
             if (quotation) {
-                await StorageService.updateQuotation(quotation.id, {
+                // Set installed_at when location is captured (dumpster installed)
+                const updates: any = {
                     latitude: location.coords.latitude,
                     longitude: location.coords.longitude
-                });
+                };
+
+                // Only set installed_at if not already set
+                if (!quotation.installed_at) {
+                    updates.installed_at = new Date().toISOString();
+                }
+
+                await StorageService.updateQuotation(quotation.id, updates);
                 loadQuotation();
                 Alert.alert('Sucesso', 'Localização salva!');
             }
@@ -112,6 +120,9 @@ export default function QuotationDetailsScreen() {
                     <Text style={styles.clientName}>{quotation.client_name}</Text>
                     <Text style={styles.status}>{quotation.status === 'OPEN' ? '🟢 Aberto' : '🔴 Fechado'}</Text>
                     <Text style={styles.infoText}>📱 {quotation.client_phone}</Text>
+                    {quotation.client_cpf_cnpj && (
+                        <Text style={styles.infoText}>📄 {quotation.client_cpf_cnpj}</Text>
+                    )}
                     <Text style={styles.infoText}>📍 {quotation.client_address}</Text>
                     <View style={styles.divider} />
                     <Text style={styles.infoText}>📦 {quotation.dumpster_type}</Text>
@@ -144,23 +155,21 @@ export default function QuotationDetailsScreen() {
                     <Text style={styles.sectionTitle}>📍 Localização</Text>
                     {quotation.latitude && quotation.longitude ? (
                         <View>
-                            <MapView
-                                style={styles.map}
-                                initialRegion={{
+                            <OSMMap
+                                center={{
                                     latitude: quotation.latitude,
                                     longitude: quotation.longitude,
-                                    latitudeDelta: 0.005,
-                                    longitudeDelta: 0.005,
                                 }}
-                                scrollEnabled={false}
-                            >
-                                <Marker
-                                    coordinate={{
-                                        latitude: quotation.latitude,
-                                        longitude: quotation.longitude,
-                                    }}
-                                />
-                            </MapView>
+                                markers={[{
+                                    id: quotation.id,
+                                    latitude: quotation.latitude,
+                                    longitude: quotation.longitude,
+                                    title: quotation.client_name,
+                                    color: quotation.status === 'OPEN' ? '#2c5530' : '#dc3545'
+                                }]}
+                                zoom={16}
+                                style={styles.map}
+                            />
                             <TouchableOpacity style={styles.retakeButton} onPress={captureLocation}>
                                 <Text style={styles.buttonText}>Atualizar Localização</Text>
                             </TouchableOpacity>

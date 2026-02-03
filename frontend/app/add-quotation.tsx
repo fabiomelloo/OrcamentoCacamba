@@ -14,8 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
-import { StorageService, Client } from '../services/StorageService';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
+import { StorageService, Client, Quotation } from '../services/StorageService';
 
 const DUMPSTER_TYPES = [
   { label: 'Selecione o tipo de caçamba', value: '' },
@@ -38,10 +38,25 @@ export default function AddQuotationScreen() {
   const [value, setValue] = useState('');
   const [discount, setDiscount] = useState('');
   const [isNewClient, setIsNewClient] = useState(false);
+  const [coordinates, setCoordinates] = useState<{ lat: number, lng: number } | null>(null);
+  const [clientCpfCnpj, setClientCpfCnpj] = useState('');
+
+  const params = useLocalSearchParams();
 
   useEffect(() => {
     loadClients();
   }, []);
+
+  useEffect(() => {
+    if (params?.selectedLat && params?.selectedLng) {
+      const lat = parseFloat(params.selectedLat as string);
+      const lng = parseFloat(params.selectedLng as string);
+
+      if (coordinates?.lat !== lat || coordinates?.lng !== lng) {
+        setCoordinates({ lat, lng });
+      }
+    }
+  }, [params.selectedLat, params.selectedLng]);
 
   const loadClients = async () => {
     try {
@@ -58,11 +73,13 @@ export default function AddQuotationScreen() {
     setClientName('');
     setClientPhone('');
     setClientAddress('');
+    setClientCpfCnpj('');
     setDumpsterType('');
     setDumpsterType('');
     setValue('');
     setDiscount('');
     setIsNewClient(false);
+    setCoordinates(null);
   };
 
   const formatPhone = (text: string) => {
@@ -104,11 +121,36 @@ export default function AddQuotationScreen() {
     setDiscount(formatted);
   };
 
+  const formatCpfCnpj = (text: string) => {
+    const cleaned = text.replace(/\D/g, '');
+
+    if (cleaned.length <= 11) {
+      // CPF format: XXX.XXX.XXX-XX
+      if (cleaned.length <= 3) return cleaned;
+      if (cleaned.length <= 6) return `${cleaned.slice(0, 3)}.${cleaned.slice(3)}`;
+      if (cleaned.length <= 9) return `${cleaned.slice(0, 3)}.${cleaned.slice(3, 6)}.${cleaned.slice(6)}`;
+      return `${cleaned.slice(0, 3)}.${cleaned.slice(3, 6)}.${cleaned.slice(6, 9)}-${cleaned.slice(9, 11)}`;
+    } else {
+      // CNPJ format: XX.XXX.XXX/XXXX-XX
+      if (cleaned.length <= 2) return cleaned;
+      if (cleaned.length <= 5) return `${cleaned.slice(0, 2)}.${cleaned.slice(2)}`;
+      if (cleaned.length <= 8) return `${cleaned.slice(0, 2)}.${cleaned.slice(2, 5)}.${cleaned.slice(5)}`;
+      if (cleaned.length <= 12) return `${cleaned.slice(0, 2)}.${cleaned.slice(2, 5)}.${cleaned.slice(5, 8)}/${cleaned.slice(8)}`;
+      return `${cleaned.slice(0, 2)}.${cleaned.slice(2, 5)}.${cleaned.slice(5, 8)}/${cleaned.slice(8, 12)}-${cleaned.slice(12, 14)}`;
+    }
+  };
+
+  const handleCpfCnpjChange = (text: string) => {
+    const formatted = formatCpfCnpj(text);
+    setClientCpfCnpj(formatted);
+  };
+
   const selectClient = (client: Client) => {
     setSelectedClient(client);
     setClientName(client.name);
     setClientPhone(client.phone);
     setClientAddress(client.address);
+    setClientCpfCnpj(client.cpf_cnpj || '');
     setIsNewClient(false);
   };
 
@@ -119,6 +161,7 @@ export default function AddQuotationScreen() {
       setClientName('');
       setClientPhone('');
       setClientAddress('');
+      setClientCpfCnpj('');
     }
   };
 
@@ -162,6 +205,7 @@ export default function AddQuotationScreen() {
           name: clientNameFinal,
           phone: clientPhoneFinal,
           address: clientAddressFinal,
+          cpf_cnpj: clientCpfCnpj.trim() || undefined,
         });
         clientId = newClient.id;
       }
@@ -174,15 +218,21 @@ export default function AddQuotationScreen() {
       if (!clientId) throw new Error("Client ID required");
 
       // Create quotation
+      const clientCpfCnpjFinal = selectedClient?.cpf_cnpj || clientCpfCnpj.trim() || undefined;
       const newQuotation = await StorageService.saveQuotation({
         client_id: clientId,
         client_name: clientNameFinal,
         client_phone: clientPhoneFinal,
         client_address: clientAddressFinal,
+        client_cpf_cnpj: clientCpfCnpjFinal,
         dumpster_type: dumpsterType,
         value: finalValue,
         discount: numericDiscount,
         status: 'OPEN',
+        latitude: coordinates?.lat,
+        longitude: coordinates?.lng,
+        // Set installed_at if coordinates are provided (dumpster is being installed)
+        installed_at: coordinates ? new Date().toISOString() : undefined,
       });
 
       Alert.alert(
@@ -334,6 +384,19 @@ export default function AddQuotationScreen() {
                   editable={isNewClient || !selectedClient}
                 />
               </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>CPF/CNPJ</Text>
+                <TextInput
+                  style={styles.input}
+                  value={clientCpfCnpj}
+                  onChangeText={handleCpfCnpjChange}
+                  placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                  keyboardType="numeric"
+                  maxLength={18}
+                  editable={isNewClient || !selectedClient}
+                />
+              </View>
             </View>
 
             {/* Quotation Details */}
@@ -380,6 +443,26 @@ export default function AddQuotationScreen() {
                   keyboardType="numeric"
                 />
               </View>
+
+              {/* Map Selection Button */}
+              <TouchableOpacity
+                style={[styles.mapSelectButton, coordinates && styles.mapSelectButtonActive]}
+                onPress={() => router.push('/map-selection' as any)}
+              >
+                <Ionicons
+                  name={coordinates ? "location" : "location-outline"}
+                  size={20}
+                  color={coordinates ? "#fff" : "#2c5530"}
+                />
+                <Text style={[styles.mapSelectButtonText, coordinates && styles.mapSelectButtonTextActive]}>
+                  {coordinates ? 'Localização Selecionada ✅' : 'Marcar Local da Caçamba no Mapa'}
+                </Text>
+              </TouchableOpacity>
+              {coordinates && (
+                <Text style={styles.coordinatesText}>
+                  Lat: {coordinates.lat.toFixed(6)}, Lng: {coordinates.lng.toFixed(6)}
+                </Text>
+              )}
             </View>
 
             <TouchableOpacity
@@ -526,5 +609,33 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     marginLeft: 8,
+  },
+  mapSelectButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#2c5530',
+    marginTop: 8,
+    gap: 8,
+  },
+  mapSelectButtonActive: {
+    backgroundColor: '#2c5530',
+  },
+  mapSelectButtonText: {
+    color: '#2c5530',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  mapSelectButtonTextActive: {
+    color: '#fff',
+  },
+  coordinatesText: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
+    marginTop: 4,
   },
 });

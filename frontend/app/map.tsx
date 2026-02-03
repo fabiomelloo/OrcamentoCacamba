@@ -1,9 +1,9 @@
 import React, { useState, useCallback } from 'react';
 import { StyleSheet, View, Text, ActivityIndicator, Alert } from 'react-native';
-import MapView, { Marker, Callout } from 'react-native-maps';
-import { useFocusEffect } from 'expo-router';
-import { StorageService, Quotation } from '../services/StorageService';
+import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
+import { StorageService, Client, Quotation } from '../services/StorageService';
 import * as Location from 'expo-location';
+import OSMMap, { OSMMarker } from '../components/OSMMap';
 
 export default function MapScreen() {
     const [quotations, setQuotations] = useState<Quotation[]>([]);
@@ -23,30 +23,73 @@ export default function MapScreen() {
             // Request permissions
             let { status } = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') {
-                Alert.alert('Permissão negada', 'Precisamos de acesso à localização para mostrar o mapa.');
+                // Use default location (Barra do Garças) if permission denied
+                setLocation({
+                    coords: {
+                        latitude: -15.8900,
+                        longitude: -52.2569,
+                        altitude: null,
+                        accuracy: null,
+                        altitudeAccuracy: null,
+                        heading: null,
+                        speed: null,
+                    },
+                    timestamp: Date.now(),
+                } as Location.LocationObject);
+                setLoading(false);
                 return;
             }
 
-            let location = await Location.getCurrentPositionAsync({});
-            setLocation(location);
+            try {
+                let currentLocation = await Location.getCurrentPositionAsync({
+                    accuracy: Location.Accuracy.Balanced,
+                });
+                setLocation(currentLocation);
+            } catch (locationError) {
+                // Fallback to default location if GPS fails
+                console.warn('GPS error, using default location:', locationError);
+                setLocation({
+                    coords: {
+                        latitude: -15.8900,
+                        longitude: -52.2569,
+                        altitude: null,
+                        accuracy: null,
+                        altitudeAccuracy: null,
+                        heading: null,
+                        speed: null,
+                    },
+                    timestamp: Date.now(),
+                } as Location.LocationObject);
+            }
 
             const data = await StorageService.getQuotations();
-            // Filter only open quotations with location
+            // Filter all quotations with location (removing the OPEN filter)
             const mapQuotations = data.filter(q =>
-                q.status === 'OPEN' &&
                 q.latitude &&
                 q.longitude
             );
             setQuotations(mapQuotations);
         } catch (error) {
             console.error('Error loading map data:', error);
-            Alert.alert('Erro', 'Não foi possível carregar o mapa.');
+            // Set default location even on error
+            setLocation({
+                coords: {
+                    latitude: -15.8900,
+                    longitude: -52.2569,
+                    altitude: null,
+                    accuracy: null,
+                    altitudeAccuracy: null,
+                    heading: null,
+                    speed: null,
+                },
+                timestamp: Date.now(),
+            } as Location.LocationObject);
         } finally {
             setLoading(false);
         }
     };
 
-    if (loading || !location) {
+    if (loading) {
         return (
             <View style={styles.centerContainer}>
                 <ActivityIndicator size="large" color="#2c5530" />
@@ -55,33 +98,47 @@ export default function MapScreen() {
         );
     }
 
+    if (!location) {
+        return (
+            <View style={styles.centerContainer}>
+                <Text style={styles.loadingText}>Erro ao carregar localização</Text>
+            </View>
+        );
+    }
+
+    const getDaysCounter = (quotation: Quotation) => {
+        if (quotation.status === 'CLOSED') return 'Coletado';
+
+        const dateToUse = quotation.installed_at || quotation.created_at;
+        const installed = new Date(dateToUse);
+        const today = new Date();
+        const diffTime = Math.abs(today.getTime() - installed.getTime());
+        const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+        if (diffDays === 0) return 'Hoje';
+        if (diffDays === 1) return '1 dia';
+        return `${diffDays} dias`;
+    };
+
+    const mapMarkers: OSMMarker[] = quotations.map(q => ({
+        id: q.id,
+        latitude: q.latitude!,
+        longitude: q.longitude!,
+        title: q.client_name,
+        description: `${q.dumpster_type} - ${q.status === 'OPEN' ? `🟢 ${getDaysCounter(q)}` : '🔴 Coletado'}`,
+        color: q.status === 'OPEN' ? '#2c5530' : '#dc3545'
+    }));
+
     return (
         <View style={styles.container}>
-            <MapView
-                style={styles.map}
-                initialRegion={{
+            <OSMMap
+                center={{
                     latitude: location.coords.latitude,
                     longitude: location.coords.longitude,
-                    latitudeDelta: 0.0922,
-                    longitudeDelta: 0.0421,
                 }}
-                showsUserLocation={true}
-            >
-                {quotations.map((quotation) => (
-                    (quotation.latitude && quotation.longitude) && (
-                        <Marker
-                            key={quotation.id}
-                            coordinate={{
-                                latitude: quotation.latitude,
-                                longitude: quotation.longitude,
-                            }}
-                            title={quotation.client_name}
-                            description={`${quotation.dumpster_type} - ${quotation.client_address}`}
-                            pinColor="#2c5530"
-                        />
-                    )
-                ))}
-            </MapView>
+                markers={mapMarkers}
+                zoom={13}
+            />
         </View>
     );
 }
@@ -101,6 +158,28 @@ const styles = StyleSheet.create({
     },
     loadingText: {
         marginTop: 16,
+        color: '#666',
+    },
+    callout: {
+        padding: 8,
+        minWidth: 150,
+    },
+    calloutTitle: {
+        fontWeight: 'bold',
+        fontSize: 14,
+        marginBottom: 2,
+    },
+    calloutText: {
+        fontSize: 12,
+        color: '#444',
+    },
+    calloutStatus: {
+        fontSize: 12,
+        fontWeight: 'bold',
+        marginVertical: 4,
+    },
+    calloutAddress: {
+        fontSize: 10,
         color: '#666',
     },
 });

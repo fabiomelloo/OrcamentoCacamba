@@ -10,6 +10,9 @@ import {
   Modal,
   RefreshControl,
   ActivityIndicator,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +29,7 @@ export default function ClientsScreen() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [cpfCnpj, setCpfCnpj] = useState('');
 
   useEffect(() => {
     loadClients();
@@ -54,6 +58,7 @@ export default function ClientsScreen() {
     setName('');
     setPhone('');
     setAddress('');
+    setCpfCnpj('');
     setEditingClient(null);
   };
 
@@ -63,6 +68,7 @@ export default function ClientsScreen() {
       setName(client.name);
       setPhone(client.phone);
       setAddress(client.address);
+      setCpfCnpj(client.cpf_cnpj || '');
     } else {
       resetForm();
     }
@@ -93,6 +99,30 @@ export default function ClientsScreen() {
     setPhone(formatted);
   };
 
+  const formatCpfCnpj = (text: string) => {
+    const cleaned = text.replace(/\D/g, '');
+
+    if (cleaned.length <= 11) {
+      // CPF format: XXX.XXX.XXX-XX
+      if (cleaned.length <= 3) return cleaned;
+      if (cleaned.length <= 6) return `${cleaned.slice(0, 3)}.${cleaned.slice(3)}`;
+      if (cleaned.length <= 9) return `${cleaned.slice(0, 3)}.${cleaned.slice(3, 6)}.${cleaned.slice(6)}`;
+      return `${cleaned.slice(0, 3)}.${cleaned.slice(3, 6)}.${cleaned.slice(6, 9)}-${cleaned.slice(9, 11)}`;
+    } else {
+      // CNPJ format: XX.XXX.XXX/XXXX-XX
+      if (cleaned.length <= 2) return cleaned;
+      if (cleaned.length <= 5) return `${cleaned.slice(0, 2)}.${cleaned.slice(2)}`;
+      if (cleaned.length <= 8) return `${cleaned.slice(0, 2)}.${cleaned.slice(2, 5)}.${cleaned.slice(5)}`;
+      if (cleaned.length <= 12) return `${cleaned.slice(0, 2)}.${cleaned.slice(2, 5)}.${cleaned.slice(5, 8)}/${cleaned.slice(8)}`;
+      return `${cleaned.slice(0, 2)}.${cleaned.slice(2, 5)}.${cleaned.slice(5, 8)}/${cleaned.slice(8, 12)}-${cleaned.slice(12, 14)}`;
+    }
+  };
+
+  const handleCpfCnpjChange = (text: string) => {
+    const formatted = formatCpfCnpj(text);
+    setCpfCnpj(formatted);
+  };
+
   const validateForm = () => {
     if (!name.trim()) {
       Alert.alert('Erro', 'Nome é obrigatório');
@@ -119,6 +149,7 @@ export default function ClientsScreen() {
           name: name.trim(),
           phone: phone.trim(),
           address: address.trim(),
+          cpf_cnpj: cpfCnpj.trim() || undefined,
         });
 
         Alert.alert('Sucesso', 'Cliente atualizado com sucesso!');
@@ -128,6 +159,7 @@ export default function ClientsScreen() {
           name: name.trim(),
           phone: phone.trim(),
           address: address.trim(),
+          cpf_cnpj: cpfCnpj.trim() || undefined,
         });
 
         Alert.alert('Sucesso', 'Cliente cadastrado com sucesso!');
@@ -183,6 +215,7 @@ export default function ClientsScreen() {
 
       <View style={styles.cardBody}>
         <Text style={styles.phone}>📱 {item.phone}</Text>
+        {item.cpf_cnpj && <Text style={styles.cpfCnpj}>📄 {item.cpf_cnpj}</Text>}
         <Text style={styles.address}>📍 {item.address}</Text>
       </View>
     </TouchableOpacity>
@@ -255,7 +288,11 @@ export default function ClientsScreen() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.form}>
+            <ScrollView
+              contentContainerStyle={styles.form}
+              showsVerticalScrollIndicator={true}
+              keyboardShouldPersistTaps="handled"
+            >
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Nome *</Text>
                 <TextInput
@@ -292,6 +329,18 @@ export default function ClientsScreen() {
                 />
               </View>
 
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>CPF/CNPJ</Text>
+                <TextInput
+                  style={styles.input}
+                  value={cpfCnpj}
+                  onChangeText={handleCpfCnpjChange}
+                  placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                  keyboardType="numeric"
+                  maxLength={18}
+                />
+              </View>
+
               <TouchableOpacity
                 style={styles.saveButton}
                 onPress={saveClient}
@@ -301,7 +350,7 @@ export default function ClientsScreen() {
                   {editingClient ? 'Atualizar' : 'Salvar'}
                 </Text>
               </TouchableOpacity>
-            </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -396,6 +445,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#555',
   },
+  cpfCnpj: {
+    fontSize: 14,
+    color: '#666',
+  },
   address: {
     fontSize: 14,
     color: '#777',
@@ -410,7 +463,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 12,
     width: '90%',
-    maxHeight: '80%',
+    maxHeight: '85%',
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',
