@@ -1,13 +1,15 @@
 {
   "expo": {
-    "name": "JCM Caçamba",
+    "name": "LEVA ENTULHO JCM",
     "slug": "jcm-cacamba",
     "version": "1.0.0",
+    "scheme": "jcmcacamba",
+    "newArchEnabled": true,
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/images/splash-image.png",
+      "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#2c5530"
     },

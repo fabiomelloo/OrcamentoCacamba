@@ -16,6 +16,7 @@ import * as Sharing from 'expo-sharing';
 import * as Linking from 'expo-linking';
 import { StorageService, Quotation } from '../services/StorageService';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { LOGO_BASE64 } from '../constants/Logo';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -128,10 +129,15 @@ export default function HomeScreen() {
           }
           .header {
             text-align: center;
-            background: #2c5530;
+            background: linear-gradient(135deg, #2c5530 0%, #1a3a1d 100%);
             color: white;
-            padding: 20px;
+            padding: 25px;
             margin-bottom: 30px;
+            border-radius: 8px;
+          }
+          .header img {
+            max-width: 120px;
+            margin-bottom: 10px;
             border-radius: 8px;
           }
           .company-info {
@@ -146,6 +152,17 @@ export default function HomeScreen() {
             padding: 15px;
             border: 2px solid #2c5530;
             border-radius: 5px;
+          }
+          .observations {
+            margin-bottom: 30px;
+            padding: 15px;
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 5px;
+          }
+          .observations h3 {
+            color: #856404;
+            margin-top: 0;
           }
           .service-table {
             width: 100%;
@@ -185,11 +202,12 @@ export default function HomeScreen() {
       </head>
       <body>
         <div class="header">
+          <img src="${LOGO_BASE64}" alt="JCM Leva Entulhos" />
           <h1>📋 ORÇAMENTO DE ALUGUEL DE CAÇAMBA</h1>
         </div>
 
         <div class="company-info">
-          <h2>JCM Prestação de Serviços</h2>
+          <h2>LEVA ENTULHO JCM - Prestação de Serviços</h2>
           <p>Rua Don Aquino número 334<br>
              Bairro Alto Boa Vista<br>
              Barra do Garças</p>
@@ -203,6 +221,13 @@ export default function HomeScreen() {
           <p><strong>Endereço:</strong> ${quotation.client_address}</p>
           <p><strong>Data do Orçamento:</strong> ${quotation.quote_date}</p>
         </div>
+
+        ${quotation.obs ? `
+        <div class="observations">
+          <h3>📝 Observações</h3>
+          <p>${quotation.obs}</p>
+        </div>
+        ` : ''}
 
         <table class="service-table">
           <thead>
@@ -231,7 +256,7 @@ export default function HomeScreen() {
 
         <div class="footer">
           <h3>Condições</h3>
-          <p>✔️ <strong>Validade:</strong> 7 dias</p>
+          <p>✔️ <strong>Dias de Locação:</strong> 7 dias</p>
           <p>✔️ <strong>Formas de Pagamento:</strong> Dinheiro ou PIX</p>
           <p>✔️ <strong>Serviço Incluso:</strong> Entrega e retirada da caçamba</p>
           
@@ -301,7 +326,7 @@ export default function HomeScreen() {
         valorText = `Valor Original: R$ ${original.toFixed(2).replace('.', ',')}\nDesconto: R$ ${quotation.discount.toFixed(2).replace('.', ',')}\nTotal: R$ ${total.toFixed(2).replace('.', ',')}`;
       }
 
-      const message = `Orcamento JCM Cacamba\n\nOla ${quotation.client_name}!\n\nSegue em anexo o orcamento para aluguel de cacamba ${quotation.dumpster_type}.\n\n${valorText}\n\nValidade: 7 dias\nPagamento: Dinheiro ou PIX\n\nQualquer duvida, entre em contato!\n\nJCM Prestacao de Servicos`;
+      const message = `Orcamento - Leva Entulhos JCM\n\nOla ${quotation.client_name}!\n\nSegue em anexo o orcamento para aluguel de cacamba ${quotation.dumpster_type}.\n\n${valorText}\n\nValidade: 7 dias\nPagamento: Dinheiro ou PIX\n\nQualquer duvida, entre em contato!\n\nJCM Prestacao de Servicos`;
 
       const phoneNumber = quotation.client_phone.replace(/\D/g, '');
       const whatsappURL = `https://wa.me/55${phoneNumber}?text=${encodeURIComponent(message)}`;
@@ -344,10 +369,15 @@ export default function HomeScreen() {
           }
           .header {
             text-align: center;
-            background: #2c5530;
+            background: linear-gradient(135deg, #2c5530 0%, #1a3a1d 100%);
             color: white;
-            padding: 20px;
+            padding: 25px;
             margin-bottom: 30px;
+            border-radius: 8px;
+          }
+          .header img {
+            max-width: 120px;
+            margin-bottom: 10px;
             border-radius: 8px;
           }
           .company-info {
@@ -399,11 +429,12 @@ export default function HomeScreen() {
       </head>
       <body>
         <div class="header">
+          <img src="${LOGO_BASE64}" alt="JCM Leva Entulhos" />
           <h1>🧾 RECIBO DE PAGAMENTO</h1>
         </div>
 
         <div class="company-info">
-          <h2>JCM Prestação de Serviços</h2>
+          <h2>LEVA ENTULHO JCM - Prestação de Serviços</h2>
           <p>Rua Don Aquino número 334<br>
              Bairro Alto Boa Vista<br>
              Barra do Garças</p>
@@ -451,7 +482,7 @@ export default function HomeScreen() {
         base64: false,
       });
 
-      const message = `Recibo JCM Cacamba\n\nOla ${quotation.client_name}!\n\nSegue em anexo o recibo referente ao servico de aluguel de cacamba ${quotation.dumpster_type}.\n\nValor: R$ ${quotation.value.toFixed(2).replace('.', ',')}\n\nAgradecemos pela preferencia!\n\nJCM Prestacao de Servicos`;
+      const message = `Recibo Leva Entulhos - JCM Cacamba\n\nOla ${quotation.client_name}!\n\nSegue em anexo o recibo referente ao servico de aluguel de cacamba ${quotation.dumpster_type}.\n\nValor: R$ ${quotation.value.toFixed(2).replace('.', ',')}\n\nAgradecemos pela preferencia!\n\nJCM Prestacao de Servicos`;
 
       const phoneNumber = quotation.client_phone.replace(/\D/g, '');
       const whatsappURL = `https://wa.me/55${phoneNumber}?text=${encodeURIComponent(message)}`;

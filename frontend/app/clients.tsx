@@ -29,6 +29,7 @@ export default function ClientsScreen() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [obs, setObs] = useState('');
   const [cpfCnpj, setCpfCnpj] = useState('');
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export default function ClientsScreen() {
     setPhone('');
     setAddress('');
     setCpfCnpj('');
+    setObs('');
     setEditingClient(null);
   };
 
@@ -69,6 +71,7 @@ export default function ClientsScreen() {
       setPhone(client.phone);
       setAddress(client.address);
       setCpfCnpj(client.cpf_cnpj || '');
+      setObs(client.obs || '');
     } else {
       resetForm();
     }
@@ -150,6 +153,7 @@ export default function ClientsScreen() {
           phone: phone.trim(),
           address: address.trim(),
           cpf_cnpj: cpfCnpj.trim() || undefined,
+          obs: obs.trim() || undefined,
         });
 
         Alert.alert('Sucesso', 'Cliente atualizado com sucesso!');
@@ -160,6 +164,7 @@ export default function ClientsScreen() {
           phone: phone.trim(),
           address: address.trim(),
           cpf_cnpj: cpfCnpj.trim() || undefined,
+          obs: obs.trim() || undefined,
         });
 
         Alert.alert('Sucesso', 'Cliente cadastrado com sucesso!');
@@ -338,6 +343,19 @@ export default function ClientsScreen() {
                   placeholder="000.000.000-00 ou 00.000.000/0000-00"
                   keyboardType="numeric"
                   maxLength={18}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Observações</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  value={obs}
+                  onChangeText={setObs}
+                  placeholder="Observações adicionais sobre o cliente"
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
                 />
               </View>
 

@@ -40,6 +40,7 @@ export default function AddQuotationScreen() {
   const [isNewClient, setIsNewClient] = useState(false);
   const [coordinates, setCoordinates] = useState<{ lat: number, lng: number } | null>(null);
   const [clientCpfCnpj, setClientCpfCnpj] = useState('');
+  const [obs, setObs] = useState('');
 
   const params = useLocalSearchParams();
 
@@ -80,6 +81,7 @@ export default function AddQuotationScreen() {
     setDiscount('');
     setIsNewClient(false);
     setCoordinates(null);
+    setObs('');
   };
 
   const formatPhone = (text: string) => {
@@ -233,6 +235,7 @@ export default function AddQuotationScreen() {
         longitude: coordinates?.lng,
         // Set installed_at if coordinates are provided (dumpster is being installed)
         installed_at: coordinates ? new Date().toISOString() : undefined,
+        obs: obs.trim() || undefined,
       });
 
       Alert.alert(
@@ -441,6 +444,19 @@ export default function AddQuotationScreen() {
                   onChangeText={handleDiscountChange}
                   placeholder="0,00"
                   keyboardType="numeric"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Observações</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  value={obs}
+                  onChangeText={setObs}
+                  placeholder="Observações adicionais sobre o orçamento"
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
                 />
               </View>
 

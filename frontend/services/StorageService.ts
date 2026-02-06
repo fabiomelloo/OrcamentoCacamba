@@ -6,6 +6,7 @@ export interface Client {
   phone: string;
   address: string;
   cpf_cnpj?: string;
+  obs?: string;
   created_at: string;
 }
 
@@ -25,6 +26,7 @@ export interface Quotation {
   latitude?: number;
   longitude?: number;
   installed_at?: string;
+  obs?: string;
   // Metadata
   quote_date: string;
   created_at: string;
